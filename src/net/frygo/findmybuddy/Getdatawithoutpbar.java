@@ -1,111 +1,87 @@
 package net.frygo.findmybuddy;
 
-
-
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.util.ArrayList;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URLEncoder;
+import java.util.List;
 
-import org.apache.http.HttpResponse;
-import org.apache.http.NameValuePair;
-import org.apache.http.client.ClientProtocolException;
-import org.apache.http.client.HttpClient;
-import org.apache.http.client.entity.UrlEncodedFormEntity;
-
-import org.apache.http.client.methods.HttpPost;
-import org.apache.http.impl.client.DefaultHttpClient;
 import android.content.Context;
-import android.content.Intent;
-
 import android.os.AsyncTask;
 
 
-
 public class Getdatawithoutpbar extends AsyncTask<String, Void, String> {
-	Context context;
-	String triggerpoint=null;
-	 final ArrayList<NameValuePair> nameValuePairs;
-	 public Getdatawithoutpbar(Context arg, final ArrayList<NameValuePair> n) {
-		context = arg;
-		nameValuePairs=n;
-	}
-	 public Getdatawithoutpbar(Context arg, final ArrayList<NameValuePair> n,String trigger) {
-		context = arg;
-		nameValuePairs=n;
-		triggerpoint=trigger;
-	}
+    Context context;
+    String triggerpoint = null;
+    final List<NameValuePair> nameValuePairs;
 
-	String data = null;
+    public Getdatawithoutpbar(Context arg, final List<NameValuePair> n) {
+        context = arg;
+        nameValuePairs = n;
+    }
 
+    public Getdatawithoutpbar(Context arg, final List<NameValuePair> n, String trigger) {
+        context = arg;
+        nameValuePairs = n;
+        triggerpoint = trigger;
+    }
 
+    String data = null;
 
-	@Override
-	protected String doInBackground(String... arg0) {
+    @Override
+    protected String doInBackground(String... arg0) {
+        HttpURLConnection connection = null;
+        BufferedReader reader = null;
+        try {
+            java.net.URL url = new java.net.URL(arg0[0]);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(15000);
 
-		BufferedReader reader = null;
-		
+            // Build POST body
+            StringBuilder postBody = new StringBuilder();
+            for (NameValuePair pair : nameValuePairs) {
+                if (postBody.length() > 0) postBody.append('&');
+                postBody.append(URLEncoder.encode(pair.getName(), "UTF-8"));
+                postBody.append('=');
+                postBody.append(URLEncoder.encode(pair.getValue() != null ? pair.getValue() : "", "UTF-8"));
+            }
 
-		try {
-			HttpClient client = new DefaultHttpClient();
+            byte[] postData = postBody.toString().getBytes("UTF-8");
+            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            connection.setRequestProperty("Content-Length", String.valueOf(postData.length));
 
-			// Storing the URI(web address, link) here
-			URI uri = new URI(arg0[0]);
+            OutputStream os = connection.getOutputStream();
+            os.write(postData);
+            os.flush();
 
-			// To retrieve info
-			 HttpPost httppost = new HttpPost(uri);
-		        httppost.setEntity(new UrlEncodedFormEntity(nameValuePairs));
-			// Executing the request here on the HTTPClient
-			HttpResponse response = client.execute(httppost);
+            reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+            StringBuilder buffer = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                buffer.append(line);
+            }
+            data = buffer.toString();
 
-			// Entity - sent or received with an HTTP message
+        } catch (IOException e) {
+            e.printStackTrace();
+        } finally {
+            if (reader != null) {
+                try { reader.close(); } catch (Exception ignored) {}
+            }
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+        return data;
+    }
 
-			InputStream stream = response.getEntity().getContent();
-
-			reader = new BufferedReader(new InputStreamReader(stream));
-
-			StringBuffer buffer = new StringBuffer("");
-			String line = "";
-
-			while ((line = reader.readLine()) != null) {
-				buffer.append(line);
-			}
-			data = buffer.toString();
-
-			reader.close();
-
-		} catch (URISyntaxException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		} catch (ClientProtocolException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		} catch (IOException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
-
-		finally {
-			if (reader != null) {
-				try {
-					reader.close();
-				} catch (Exception e) {
-					// TODO: handle exception
-				}
-			}
-		}
-		return data;
-	}
-
-	@Override
-	protected void onPostExecute(String result) {
-		// TODO Auto-generated method stub
-		super.onPostExecute(result);	
-
-	}// onpostExecute
-
-}// GetData
-
+    @Override
+    protected void onPostExecute(String result) {
+        super.onPostExecute(result);
+    }
+}

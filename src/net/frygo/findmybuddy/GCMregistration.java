@@ -1,51 +1,46 @@
 package net.frygo.findmybuddy;
 
-
-import java.util.ArrayList;
-
-import org.apache.http.NameValuePair;
-import org.apache.http.message.BasicNameValuePair;
-
-import com.google.android.gcm.GCMRegistrar;
-
-
 import android.content.Context;
 import android.util.Log;
 
+import com.google.firebase.messaging.FirebaseMessaging;
 
+import java.util.ArrayList;
+
+/**
+ * Handles FCM (Firebase Cloud Messaging) token registration.
+ * Replaces the legacy GCM registration.
+ */
 public class GCMregistration {
-	static Context c;
-public static String getId(Context context){
-	try{
-		Log.e("ERROR", "1");
-		GCMRegistrar.checkDevice(context);
-		Log.e("ERROR", "Check manigiest");
-		GCMRegistrar.checkManifest(context);
-		c=context;
-		Log.e("ERROR", "3");
-		String regId ="";
-				regId=GCMRegistrar.getRegistrationId(context);
-		if (regId.equals("")) {
-			GCMRegistrar.register(context, "1071053356137");
-			regId=(GCMRegistrar.getRegistrationId(context));		
-		} 
-		
-		String url=URL.url+"gcm_register.php";
-		  ArrayList<NameValuePair> nameValuePairs = new ArrayList<NameValuePair>();
-		    nameValuePairs.add(new BasicNameValuePair("reg_Id",regId));
-		    nameValuePairs.add(new BasicNameValuePair("email_Id",new SharedPreference(context).retrievedata("email")));
-		    Getdatawithoutpbar obj=new Getdatawithoutpbar(context,nameValuePairs);
-		    obj.execute(url);	
-		    Log.e("gcm", regId);
-		
-		
-		    return regId;
-		
-		}catch (Exception e){
-			Log.e("ERROR", "2");
-			e.printStackTrace();
-			return "0";
-		}
-	
-}
+
+    private static final String TAG = "GCMregistration";
+
+    /**
+     * Requests the FCM token and registers it with the server.
+     * Token retrieval is asynchronous; registration happens in the callback.
+     */
+    public static void getId(Context context) {
+        FirebaseMessaging.getInstance().getToken()
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful()) {
+                        Log.w(TAG, "Fetching FCM token failed", task.getException());
+                        return;
+                    }
+                    String token = task.getResult();
+                    Log.d(TAG, "FCM token: " + token);
+                    sendTokenToServer(context, token);
+                });
+    }
+
+    private static void sendTokenToServer(Context context, String token) {
+        String email = new SharedPreference(context).retrievedata("email");
+        if (email.equalsIgnoreCase("default")) {
+            return;
+        }
+        ArrayList<NameValuePair> params = new ArrayList<>();
+        params.add(new NameValuePair("reg_Id", token));
+        params.add(new NameValuePair("email_Id", email));
+        Getdatawithoutpbar obj = new Getdatawithoutpbar(context, params);
+        obj.execute(URL.url + "gcm_register.php");
+    }
 }
